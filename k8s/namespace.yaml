@@ -6,5 +6,12 @@ metadata:
   name: testbed-webgoat
   labels:
     app.kubernetes.io/name: webgoat
+    # OpsMx SSD reads these from the namespace, not the pods: every workload here
+    # is filed under this team, application and environment. SSD finds an
+    # existing application by name and team, so the application name must match
+    # the one already in SSD, or SSD creates a new, empty application.
+    opsmx.io/team: ab-test
+    opsmx.io/application: testbed-webgoat
+    opsmx.io/environment: prod
   annotations:
     opsmx.io/hand-applied: "Applied by hand from github.com/amrish-opsmx/WebGoat k8s/, Dec 2026"
