@@ -1,0 +1,54 @@
+# kube-detector is the one pod in this namespace allowed out, and only to the three
+# places it needs. Nothing may connect to it: default-deny-all still covers its
+# inbound side. Allow rules from all policies add up, so this opens these paths for
+# the detector's pods and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-detector-egress
+  namespace: testbed-webgoat
+spec:
+  podSelector:
+    matchLabels:
+      app: kubernetes-detector-testbed-webgoat
+  policyTypes:
+    - Egress
+  egress:
+    # DNS, to resolve ssd-dev.aigs.opsmx.org.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # The Kubernetes API, to list pods. 192.168.1.8 is Civo's control plane, the
+    # endpoint behind the kubernetes Service; policy sees the endpoint, not the
+    # Service's ClusterIP.
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.8/32
+      ports:
+        - protocol: TCP
+          port: 6443
+    # SSD's API at https://ssd-dev.aigs.opsmx.org. Inside the cluster, Cilium
+    # rewrites the ingress load balancer's IP to the ingress-nginx controller pods
+    # before it checks policy, so the rule names those pods. The IP is a fallback.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+              app.kubernetes.io/component: controller
+        - ipBlock:
+            cidr: 212.2.246.54/32
+      ports:
+        - protocol: TCP
+          port: 443
