@@ -1,6 +1,6 @@
 # Build the WebGoat image on every PR, manual run and push to main. Only a push to
 # main, which is a merge, pushes it to Docker Hub, tagged with the short commit SHA
-# and latest, then sends the build event to SSD and triggers its data collection.
+# and latest, then sends the build event to SSD, which starts SSD's data collection.
 name: ssd-image
 
 # A change only under k8s/ builds nothing. The manifests pin the image of the latest
@@ -84,6 +84,9 @@ jobs:
       # ============================================================
 
       # Only a merge to main reports a build to SSD, for the same reason only it pushes.
+      # SSD's preprocessor starts the image's data collection itself once it has
+      # processed this event, so the workflow does not trigger it separately. A 200
+      # here only means SSD accepted the event; it processes it afterwards.
       - name: Send Build Event to SSD
         if: github.event_name == 'push'
         env:
@@ -148,93 +151,3 @@ jobs:
             echo "Build event request failed."
             exit 1
           fi
-
-
-      # ============================================================
-      # WAIT FOR SSD BUILD METADATA
-      # ============================================================
-
-      - name: Wait for build metadata to be persisted
-        if: github.event_name == 'push'
-        run: sleep 100
-
-
-      # ============================================================
-      # SSD DATA COLLECTION
-      # ============================================================
-
-      - name: Trigger SSD Data Collection
-        if: github.event_name == 'push'
-        env:
-          SSD_URL: ${{ secrets.SSD_URL }}
-          SSD_TEAM_TOKEN: ${{ secrets.SSD_TEAM_TOKEN }}
-          ORGANISATION_NAME: ${{ github.repository_owner }}
-          IMAGE_NAME: ${{ env.IMAGE }}
-        run: |
-          IMAGE_TAG="${GITHUB_SHA::7}"
-
-          # Digest of the pushed image, as reported by the build step.
-          ARTIFACT_SHA="${{ steps.build.outputs.digest }}"
-
-          echo "=========================================="
-          echo "SSD Data Collection"
-          echo "=========================================="
-          echo "Artifact Name : ${IMAGE_NAME}"
-          echo "Artifact Tag  : ${IMAGE_TAG}"
-          echo "Artifact SHA  : ${ARTIFACT_SHA}"
-          echo "Organization  : ${ORGANISATION_NAME}"
-
-          DATA_COLLECTION_URL="${SSD_URL}/webhook/api/v1/datacollection"
-
-          echo "Data Collection URL: ${DATA_COLLECTION_URL}"
-          echo "=========================================="
-
-          MAX_RETRIES=30
-          RETRY_INTERVAL=10
-          attempt=1
-
-          while [ $attempt -le $MAX_RETRIES ]; do
-            echo "Attempt #${attempt}..."
-
-            RESPONSE_FILE=$(mktemp)
-
-            HTTP_STATUS=$(curl \
-              -sS \
-              -o "$RESPONSE_FILE" \
-              -w "%{http_code}" \
-              -X POST \
-              "${DATA_COLLECTION_URL}" \
-              -H "Content-Type: application/json" \
-              -H "X-OpsMx-Auth: ${SSD_TEAM_TOKEN}" \
-              -d "{
-                \"artifactName\": \"${IMAGE_NAME}\",
-                \"artifactTag\": \"${IMAGE_TAG}\",
-                \"organizationName\": \"${ORGANISATION_NAME}\",
-                \"artifactSha\": \"${ARTIFACT_SHA}\"
-              }")
-
-            echo "Data Collection HTTP Status: ${HTTP_STATUS}"
-            cat "${RESPONSE_FILE}"
-            echo ""
-
-            if [ "${HTTP_STATUS}" -eq 200 ] || \
-               [ "${HTTP_STATUS}" -eq 201 ] || \
-               [ "${HTTP_STATUS}" -eq 208 ]; then
-
-              echo "Data Collection Triggered Successfully."
-
-              rm -f "$RESPONSE_FILE"
-              exit 0
-            fi
-
-            rm -f "$RESPONSE_FILE"
-
-            echo "Data Collection not ready."
-            echo "Retrying in ${RETRY_INTERVAL} seconds..."
-
-            sleep $RETRY_INTERVAL
-            attempt=$((attempt + 1))
-          done
-
-          echo "Timed out waiting for SSD Data Collection API."
-          exit 1
