@@ -1,0 +1,21 @@
+# Nothing can reach WebGoat through the default-deny policy. The Service is here
+# so SSD's network map shows WebGoat the way a real application would look: WebGoat
+# on 8080 and WebWolf, its attacker-side helper in the same container, on 9090.
+apiVersion: v1
+kind: Service
+metadata:
+  name: webgoat
+  namespace: testbed-webgoat
+  labels:
+    app.kubernetes.io/name: webgoat
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webgoat
+  ports:
+    - name: webgoat
+      port: 8080
+      targetPort: webgoat
+    - name: webwolf
+      port: 9090
+      targetPort: webwolf

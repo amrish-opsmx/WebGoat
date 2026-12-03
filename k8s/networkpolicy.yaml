@@ -1,0 +1,19 @@
+# Nothing gets in or out of any pod in this namespace. WebGoat needs no network:
+# nobody uses it, SSD only needs it running, and it has no outside dependencies.
+# The node's own traffic, such as the kubelet's health probes, stays allowed.
+# kube-detector, when it joins this namespace, brings its own outbound rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: testbed-webgoat
+spec:
+  # podSelector picks which pods the policy governs. An empty selector matches
+  # every pod in the namespace, including ones that don't exist yet.
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  # A policy normally has ingress: and egress: sections listing what's allowed,
+  # and this one has neither. Governing a direction while allowing nothing means
+  # denying everything.

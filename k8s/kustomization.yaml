@@ -1,0 +1,18 @@
+# WebGoat on the Civo aig-team cluster, as test data for OpsMx SSD on Civo dev.
+# Applied by hand for now with `kubectl apply -k k8s/`; Argo CD can take it over later.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: testbed-webgoat
+
+resources:
+  - namespace.yaml
+  - networkpolicy.yaml
+  - deployment.yaml
+  - service.yaml
+
+# Pinned to the commit tag, so SSD matches the deployment to the exact artifact it
+# scanned. To deploy another version, set newTag to that image's short commit SHA.
+images:
+  - name: amrishopsmx/webgoat
+    newTag: 02fca57

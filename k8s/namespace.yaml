@@ -1,0 +1,10 @@
+# WebGoat is deliberately exploitable, so it gets a namespace of its own, locked
+# down by the default-deny policy next to this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: testbed-webgoat
+  labels:
+    app.kubernetes.io/name: webgoat
+  annotations:
+    opsmx.io/hand-applied: "Applied by hand from github.com/amrish-opsmx/WebGoat k8s/, Dec 2026"
