@@ -10,6 +10,9 @@ resources:
   - networkpolicy.yaml
   - deployment.yaml
   - service.yaml
+  # Its Secret, kubedetector-testbed-webgoat, is applied by hand; see the file.
+  - kube-detector.yaml
+  - networkpolicy-kube-detector.yaml
 
 # Pinned to the commit tag, so SSD matches the deployment to the exact artifact it
 # scanned. To deploy another version, set newTag to that image's short commit SHA.

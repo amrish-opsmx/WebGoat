@@ -1,0 +1,97 @@
+# kube-detector reports what runs in this namespace to OpsMx SSD on Civo dev, which
+# links the deployment to the scanned image and its source. This is the in-cluster
+# manifest SSD generated for the cluster entry testbed-webgoat, unchanged apart from
+# the namespace, which kustomization.yaml sets.
+#
+# Its Secret, kubedetector-testbed-webgoat, holds the SSD token, so it is not in git:
+# it is applied by hand from the manifest downloaded from SSD.
+#
+# The ClusterRole lets the detector read every pod in the cluster. namespacesToAllow
+# in the Secret limits what it reports, not what it can read.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubernetes-detector-testbed-webgoat
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubernetes-detector-testbed-webgoat
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces", "nodes"]
+    verbs: ["get", "watch", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubernetes-detector-testbed-webgoat
+subjects:
+  - kind: ServiceAccount
+    name: kubernetes-detector-testbed-webgoat
+    namespace: testbed-webgoat
+roleRef:
+  kind: ClusterRole
+  name: kubernetes-detector-testbed-webgoat
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubernetes-detector-testbed-webgoat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kubernetes-detector-testbed-webgoat
+  template:
+    metadata:
+      labels:
+        app: kubernetes-detector-testbed-webgoat
+    spec:
+      containers:
+        - env:
+            - name: INCLUSTER
+              value: INCLUSTER
+            - name: SSD_API_URL
+              value: https://ssd-dev.aigs.opsmx.org/ssdservice/v1/ssd-kubernetes-info
+            - name: SSD_CLUSTER_API_URL
+              value: https://ssd-dev.aigs.opsmx.org/ssdservice/v1/ssd-kubernetes-cluster-info
+            - name: LOG_LEVEL
+              value: debug
+          image: opsmx11/kubernetes-detector:2026-11-00
+          imagePullPolicy: IfNotPresent
+          name: main
+          resources:
+            limits:
+              cpu: "1"
+              memory: 50Mi
+            requests:
+              cpu: 100m
+              memory: 10Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            - mountPath: /app/secrets/
+              name: ssdtoken
+              readOnly: true
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: kubernetes-detector-testbed-webgoat
+      serviceAccountName: kubernetes-detector-testbed-webgoat
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: ssdtoken
+          secret:
+            defaultMode: 420
+            secretName: kubedetector-testbed-webgoat
