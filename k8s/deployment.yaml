@@ -18,6 +18,11 @@ spec:
       # WebGoat never calls the Kubernetes API, so it gets no token to steal.
       automountServiceAccountToken: false
 
+      # Kubernetes would inject Docker-links-style env vars for every Service in
+      # the namespace. Our Service is named webgoat, so that includes WEBGOAT_PORT,
+      # which WebGoat reads as its own port setting and fails to start.
+      enableServiceLinks: false
+
       # The image runs as its own user, webgoat, by name. Kubernetes can only
       # enforce non-root against a numeric user, so the user is set here. The
       # Dockerfile makes /home/webgoat writable by group 0, so this works even if
