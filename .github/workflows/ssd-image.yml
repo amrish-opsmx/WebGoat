@@ -3,11 +3,19 @@
 # and latest, then sends the build event to SSD and triggers its data collection.
 name: ssd-image
 
+# A change only under k8s/ builds nothing. The manifests pin the image of the latest
+# code commit, so a k8s-only commit must not make a newer image that the manifests
+# cannot name, nor report a version to SSD whose source did not change. A change
+# that also touches files outside k8s/ still builds.
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "k8s/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "k8s/**"
   workflow_dispatch:
 
 env:
